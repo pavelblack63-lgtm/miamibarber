@@ -67,11 +67,62 @@ python -m venv .venv
 
 ---
 
-## Как держать бота включённым 24/7
+## Установка на сервер (VPS) — работа 24/7
 
-Бот должен где-то работать постоянно:
+Локально бот работает, только пока открыто окно. Чтобы бот был онлайн постоянно, поставь его на VPS и запусти через `systemd`. Инструкция для Ubuntu 22.04+, полная версия — в [DEPLOY.md](DEPLOY.md).
 
-Для постоянной работы запусти бота на сервере через `systemd`. Порядок установки описан в [DEPLOY.md](DEPLOY.md).
+### 1. Подключись к серверу
+```bash
+ssh root@IP_СЕРВЕРА
+```
+
+### 2. Установи Python и git
+```bash
+apt update && apt install -y python3 python3-pip python3-venv git
+```
+
+### 3. Загрузи проект
+Клонируй свой репозиторий или скопируй папку проекта в `/opt/miamibarber`:
+```bash
+git clone https://github.com/pavelblack63-lgtm/miamibarber.git /opt/miamibarber
+cd /opt/miamibarber
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+### 4. Настрой `.env`
+```bash
+cp .env.example .env
+nano .env   # впиши BOT_TOKEN и ADMIN_IDS, сохрани (Ctrl+O, Enter, Ctrl+X)
+```
+
+### 5. Включи автозапуск (systemd)
+```bash
+cp deploy/miamibarber.service /etc/systemd/system/miamibarber.service
+systemctl daemon-reload
+systemctl enable miamibarber
+systemctl start miamibarber
+```
+Файл `deploy/miamibarber.service` рассчитан на каталог `/opt/miamibarber` — если путь другой, поменяй `WorkingDirectory` и `ExecStart`.
+
+### 6. Проверка и управление
+```bash
+systemctl status miamibarber      # статус
+journalctl -u miamibarber -f      # живые логи
+systemctl restart miamibarber     # перезапуск после изменений
+systemctl stop miamibarber        # остановить
+```
+
+### Обновление и бэкап
+```bash
+cd /opt/miamibarber
+# замени файлы новыми (git pull)
+systemctl restart miamibarber
+```
+> Регулярно копируй `data/miamibarber.db` — там все записи и настройки клиентов.
+
+Несколько ботов на одном сервере: см. раздел «Несколько клиентов на одном сервере» в [DEPLOY.md](DEPLOY.md).
 
 ---
 
@@ -101,7 +152,7 @@ python make_qr.py имя_бота "Запись онлайн"
 ```
 Файл сохранится в `data/qr_имя_бота.png`.
 
-**Сервер 24/7** — подробная инструкция по выводу на VPS с автозапуском: см. `DEPLOY.md`.
+**Сервер 24/7** — вывод на VPS с автозапуском: см. раздел «Установка на сервер (VPS)» выше и подробно в `DEPLOY.md`.
 
 ## Структура проекта
 ```
@@ -112,6 +163,11 @@ miamibarber/
 ├── .env.example            # шаблон настроек
 ├── start.bat               # запуск в один клик (Windows)
 ├── README.md               # этот файл
+├── DEPLOY.md               # установка на сервер (VPS)
+├── apply_preset.py         # пресеты ниш (услуги/мастеры/часы)
+├── make_qr.py              # QR-код на бота
+├── deploy/
+│   └── miamibarber.service # unit-файл для systemd
 └── bot/
     ├── config.py           # настройки
     ├── db.py               # база данных (SQLite)
